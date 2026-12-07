@@ -12,6 +12,8 @@ import ai.opencode.core.ui.AppearanceColorScheme
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeRadius
 import ai.opencode.core.ui.OpenCodeSearchField
+import ai.opencode.core.ui.OpenCodeShape
+import ai.opencode.core.ui.OpenCodeSurfaces
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.ThemeDefinition
@@ -20,6 +22,7 @@ import ai.opencode.core.ui.ThemeSharedKeys
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -62,7 +65,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -80,19 +82,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
 import java.util.Locale
-import kotlin.math.max
+import kotlin.math.roundToInt
 import kotlin.math.min
 
 /**
@@ -176,8 +178,6 @@ fun ThemesSettingsView(store: SettingsStore) {
     val colors = OpenCodeTheme.colors
     val canvas = rememberThemeDefinition(appTheme).variant(isDark).canvas.color
     val density = LocalDensity.current
-    /** The pinned preview header's height (px), content plus its 14 pt bottom inset. */
-    var headerHeight by remember { mutableIntStateOf(0) }
     var query by rememberSaveable { mutableStateOf("") }
     val matches = themesMatching(query)
     /** 1 with the preview pinned, 0 with it slid away under the bar while the keyboard is open. */
@@ -198,67 +198,27 @@ fun ThemesSettingsView(store: SettingsStore) {
             )
         },
     ) { padding ->
-        BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding()).background(canvas)) {
             val previewMaxHeight = maxHeight * PreviewMaxHeightFraction
             val previewMaxPx = with(density) { previewMaxHeight.roundToPx() }
             var previewCut by remember { mutableStateOf(false) }
             val themesList = rememberLazyListState()
-            LazyColumn(
-                state = themesList,
-                overscrollEffect = rememberOverscrollIfContentScrolls(themesList),
-                contentPadding = PaddingValues(
-                    top = with(density) { headerHeight.toDp() } * previewShown + AppearanceTunables.softEdgeHeight + 4.dp,
-                    bottom = padding.calculateBottomPadding() + 24.dp,
-                ),
-                modifier = Modifier.fillMaxSize().imePadding(),
-            ) {
-                item(key = "search") {
-                    OpenCodeSearchField(
-                        value = query,
-                        onValueChange = { query = it },
-                        placeholder = stringResource(R.string.settings_themes_search_placeholder),
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
-                    )
-                }
-                settingsSection(key = "themes") {
-                    if (matches.isEmpty()) {
-                        SettingsRowFrame {
-                            Text(
-                                stringResource(R.string.settings_themes_no_matches),
-                                style = SettingsText.title,
-                                color = OpenCodeTheme.colors.secondaryText,
-                            )
-                        }
-                    }
-                    matches.forEachIndexed { index, theme ->
-                        if (index > 0) SettingsDivider(inset = true)
-                        ThemeOptionRow(
-                            theme = theme,
-                            definition = rememberThemeDefinition(theme),
-                            isDark = isDark,
-                            isSelected = appTheme == theme,
-                            onClick = { store.send(SettingsFeature.Action.Settings(HomeSettingsFeature.Action.AppThemeChanged(theme))) },
-                        )
-                    }
-                }
-            }
-            if (previewShown > 0f) {
-                Box(Modifier.graphicsLayer { translationY = -headerHeight * (1f - previewShown) }) {
-                    if (headerHeight > 0) {
-                        ThemesSoftEdgeBackdrop(
-                            header = headerHeight,
-                            topBackground = canvas,
-                            bottomBackground = colors.groupedCanvas,
-                            opaque = colors.highContrast,
-                        )
-                    }
+            Column(Modifier.fillMaxSize()) {
+                if (previewShown > 0f) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            // No pull-up under the bar: it's opaque, so that would cut the bubble's top.
-                            .padding(bottom = SoftEdgeBottomInset)
+                            .clipToBounds()
+                            // Takes less room as it slides up under the bar, so the panel follows it.
+                            .layout { measurable, constraints ->
+                                val placeable = measurable.measure(constraints)
+                                val shownHeight = (placeable.height * previewShown).roundToInt()
+                                layout(placeable.width, shownHeight) {
+                                    placeable.place(0, shownHeight - placeable.height)
+                                }
+                            }
+                            .padding(bottom = PreviewBottomInset)
                             .heightIn(max = previewMaxHeight)
-                            .onSizeChanged { headerHeight = it.height }
                             .clipToBounds(),
                     ) {
                         // A theme or light/dark change swaps the preview.
@@ -277,9 +237,59 @@ fun ThemesSettingsView(store: SettingsStore) {
                                 Modifier
                                     .align(Alignment.BottomCenter)
                                     .fillMaxWidth()
-                                    .height(AppearanceTunables.softEdgeHeight)
+                                    .height(PreviewCutFade)
                                     .background(Brush.verticalGradient(listOf(canvas.copy(alpha = 0f), canvas))),
                             )
+                        }
+                    }
+                }
+                // The border colour shows above the fill as the panel's top hairline.
+                Box(Modifier.weight(1f).fillMaxWidth().clip(OpenCodeShape.sheetTop).background(colors.border)) {
+                    Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(top = OpenCodeSurfaces.hairline)
+                            .clip(OpenCodeShape.sheetTop)
+                            .background(colors.groupedCanvas)
+                            .imePadding(),
+                    ) {
+                        OpenCodeSearchField(
+                            value = query,
+                            onValueChange = { query = it },
+                            placeholder = stringResource(R.string.settings_themes_search_placeholder),
+                            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 8.dp),
+                        )
+                        HorizontalDivider(
+                            thickness = OpenCodeSurfaces.hairline,
+                            color = if (themesList.canScrollBackward) colors.border else Color.Transparent,
+                        )
+                        LazyColumn(
+                            state = themesList,
+                            overscrollEffect = rememberOverscrollIfContentScrolls(themesList),
+                            contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
+                            modifier = Modifier.weight(1f).fillMaxWidth(),
+                        ) {
+                            settingsSection(key = "themes") {
+                                if (matches.isEmpty()) {
+                                    SettingsRowFrame {
+                                        Text(
+                                            stringResource(R.string.settings_themes_no_matches),
+                                            style = SettingsText.title,
+                                            color = OpenCodeTheme.colors.secondaryText,
+                                        )
+                                    }
+                                }
+                                matches.forEachIndexed { index, theme ->
+                                    if (index > 0) SettingsDivider(inset = true)
+                                    ThemeOptionRow(
+                                        theme = theme,
+                                        definition = rememberThemeDefinition(theme),
+                                        isDark = isDark,
+                                        isSelected = appTheme == theme,
+                                        onClick = { store.send(SettingsFeature.Action.Settings(HomeSettingsFeature.Action.AppThemeChanged(theme))) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -300,67 +310,13 @@ internal fun themesMatching(query: String): List<AppTheme> {
     return result
 }
 
-/** The soft scroll edge under the pinned preview, at its defaults. */
-internal object AppearanceTunables {
-    /** Soft edge feather (pt). */
-    val softEdgeHeight = 22.dp
-    /** Not drawn on Android: the list fades under the gradient alone. */
-    val softEdgeBlur = 12.dp
-}
+private val PreviewBottomInset = 14.dp
 
-private val SoftEdgeBottomInset = 14.dp
+/** The fade over the preview's bottom edge when it is cut. */
+private val PreviewCutFade = 22.dp
 
 /** The most of the space under the bar the preview takes, so the theme list keeps the rest. */
 private const val PreviewMaxHeightFraction = 0.6f
-
-/**
- * Soft scroll-edge backdrop behind the pinned split preview: full [topBackground] through
- * `fadeOrigin`, then a smoothstep gradient easing to transparent over the feather below the
- * preview, so scrolling theme rows dissolve before they reach it. Android doesn't blur scrolling
- * content (a plain fading edge, as Android lists use). Under high contrast it is opaque.
- */
-@Composable
-private fun ThemesSoftEdgeBackdrop(
-    header: Int,
-    topBackground: Color,
-    bottomBackground: Color,
-    opaque: Boolean,
-) {
-    val density = LocalDensity.current
-    val bottomInset = with(density) { SoftEdgeBottomInset.toPx() }
-    val feather = with(density) { AppearanceTunables.softEdgeHeight.toPx() }
-    val headerPx = max(header.toFloat(), 1f)
-    val fadeOrigin = max(headerPx - bottomInset, 1f)
-    val span = if (opaque) 0f else max(feather, 1f)
-    val blurBand = bottomInset + span
-    val total = fadeOrigin + blurBand
-    val splitStop = (fadeOrigin / total).coerceIn(0f, 1f)
-
-    if (opaque) {
-        Box(Modifier.fillMaxWidth().height(with(density) { headerPx.toDp() }).background(topBackground).clearAndSetSemantics { })
-        return
-    }
-    // The feather: the preview's canvas, then the grouped canvas easing to transparent.
-    val stops = remember(topBackground, bottomBackground, splitStop) {
-        buildList {
-            add(0f to topBackground)
-            add(splitStop to topBackground)
-            val rest = max(1 - splitStop, 0.001f)
-            for (step in 1..8) {
-                val t = step / 8f
-                val ease = 1 - t * t * (3 - 2 * t)
-                add(splitStop + rest * t to bottomBackground.copy(alpha = bottomBackground.alpha * ease))
-            }
-        }.toTypedArray()
-    }
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .height(with(density) { total.toDp() })
-            .clearAndSetSemantics { }
-            .background(Brush.verticalGradient(*stops)),
-    )
-}
 
 @Composable
 private fun ThemeOptionRow(
