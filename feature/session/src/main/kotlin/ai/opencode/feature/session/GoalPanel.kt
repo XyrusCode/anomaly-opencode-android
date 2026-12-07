@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -49,9 +50,11 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 
@@ -94,16 +97,35 @@ fun GoalCapsuleSpace(status: OpenCodeGoal.Status, modifier: Modifier = Modifier)
     )
 }
 
+/** The glyph and the status, laid out as [CapsuleLabel] does, or the glyph alone where the words don't fit. */
 @Composable
 private fun GoalCapsuleLabel(status: OpenCodeGoal.Status, modifier: Modifier, isPaused: Boolean) {
-    CapsuleLabel(modifier, glyphWidth = 18f, leading = { GoalGlyph(status, isPaused) }) {
-        Text(
-            stringResource(status.capsuleLabel),
-            modifier = Modifier.offset(y = BackgroundWorkTunables.countNudge.dp),
-            style = countsStyle,
-            maxLines = 1,
-            softWrap = false,
-        )
+    Layout(
+        content = {
+            Box(Modifier.clearAndSetSemantics { }) { GoalGlyph(status, isPaused) }
+            Text(
+                stringResource(status.capsuleLabel),
+                modifier = Modifier.offset(y = BackgroundWorkTunables.countNudge.dp),
+                style = countsStyle,
+                maxLines = 1,
+                softWrap = false,
+            )
+        },
+        modifier = modifier.heightIn(min = 34.dp),
+    ) { measurables, constraints ->
+        val unbounded = Constraints()
+        val glyph = measurables[0].measure(unbounded)
+        val words = measurables[1].measure(unbounded)
+        val leading = BackgroundWorkTunables.glyphLeading.dp.roundToPx()
+        val wordsLeft = leading + glyph.width + PILL_GLYPH_GAP.dp.roundToPx()
+        val full = wordsLeft + words.width + 14.dp.roundToPx()
+        val fits = full <= constraints.maxWidth
+        val width = if (fits) full else leading + glyph.width + leading
+        val height = maxOf(constraints.minHeight, glyph.height, words.height)
+        layout(width, height) {
+            glyph.placeRelative(leading, (height - glyph.height) / 2)
+            if (fits) words.placeRelative(wordsLeft, (height - words.height) / 2)
+        }
     }
 }
 

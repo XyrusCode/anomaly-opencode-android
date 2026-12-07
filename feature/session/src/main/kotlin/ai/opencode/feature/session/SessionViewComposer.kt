@@ -1199,9 +1199,10 @@ private fun SessionComposerEnv.ComposerPills() {
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val activityPill = subcompose(PillSlot.Activity, activity).firstOrNull()?.measure(loose)
-        val goalPill = subcompose(PillSlot.Goal, goal).firstOrNull()?.measure(loose)
-        val queuedPill = subcompose(PillSlot.Queued, queued).firstOrNull()?.measure(loose)
         val activityWidth = if (activityPill != null) activityPill.width + 8.dp.roundToPx() else 0
+        // Beside background work the goal has what is left of the row, and drops its words when that is too little.
+        val goalPill = subcompose(PillSlot.Goal, goal).firstOrNull()?.measure(loose.copy(maxWidth = maxOf(0, width - activityWidth)))
+        val queuedPill = subcompose(PillSlot.Queued, queued).firstOrNull()?.measure(loose)
         val capsulesWidth = activityWidth + if (goalPill != null) goalPill.width + 8.dp.roundToPx() else 0
         val capsulesHeight = maxOf(activityPill?.height ?: 0, goalPill?.height ?: 0)
         val queuedWidth = queuedPill?.width ?: 0

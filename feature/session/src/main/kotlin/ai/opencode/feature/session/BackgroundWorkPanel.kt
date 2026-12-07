@@ -247,7 +247,7 @@ object BackgroundWorkSummary {
     }
 }
 
-private const val PILL_GLYPH_GAP = 5f
+internal const val PILL_GLYPH_GAP = 5f
 
 internal val countsStyle: TextStyle
     get() = OpenCodeTextStyles.subheadline.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum")
