@@ -11,23 +11,29 @@ import ai.opencode.core.ui.AppTheme
 import ai.opencode.core.ui.AppearanceColorScheme
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.OpenCodeRadius
+import ai.opencode.core.ui.OpenCodeSearchField
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.ThemeDefinition
 import ai.opencode.core.ui.rememberThemeDefinition
 import ai.opencode.core.ui.ThemeSharedKeys
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imeAnimationTarget
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -70,6 +77,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -78,6 +87,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.min
 
@@ -152,7 +162,7 @@ fun AppearanceSettingsView(store: SettingsStore) {
  * edge to edge in the theme's own canvas, pinned, and the curated theme list scrolls independently
  * beneath it, dissolving across a soft edge.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ThemesSettingsView(store: SettingsStore) {
     val appTheme by remember { shared(ThemeSharedKeys.appTheme).flow }.collectAsState()
@@ -164,6 +174,14 @@ fun ThemesSettingsView(store: SettingsStore) {
     val density = LocalDensity.current
     /** The pinned preview header's height (px), content plus its 14 pt bottom inset. */
     var headerHeight by remember { mutableIntStateOf(0) }
+    var query by rememberSaveable { mutableStateOf("") }
+    val matches = themesMatching(query)
+    /** 1 with the preview pinned, 0 with it slid away under the bar while the keyboard is open. */
+    val previewShown by animateFloatAsState(
+        if (WindowInsets.imeAnimationTarget.getBottom(density) > 0) 0f else 1f,
+        MotionRole.Keyboard.animation(reduceMotion = reduceMotion),
+        label = "theme-preview-shown",
+    )
 
     Scaffold(
         containerColor = colors.groupedCanvas,
@@ -182,13 +200,30 @@ fun ThemesSettingsView(store: SettingsStore) {
                 state = themesList,
                 overscrollEffect = rememberOverscrollIfContentScrolls(themesList),
                 contentPadding = PaddingValues(
-                    top = with(density) { headerHeight.toDp() } + AppearanceTunables.softEdgeHeight + 4.dp,
+                    top = with(density) { headerHeight.toDp() } * previewShown + AppearanceTunables.softEdgeHeight + 4.dp,
                     bottom = padding.calculateBottomPadding() + 24.dp,
                 ),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().imePadding(),
             ) {
+                item(key = "search") {
+                    OpenCodeSearchField(
+                        value = query,
+                        onValueChange = { query = it },
+                        placeholder = stringResource(R.string.settings_themes_search_placeholder),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    )
+                }
                 settingsSection(key = "themes") {
-                    AppTheme.entries.forEachIndexed { index, theme ->
+                    if (matches.isEmpty()) {
+                        SettingsRowFrame {
+                            Text(
+                                stringResource(R.string.settings_themes_no_matches),
+                                style = SettingsText.title,
+                                color = OpenCodeTheme.colors.secondaryText,
+                            )
+                        }
+                    }
+                    matches.forEachIndexed { index, theme ->
                         if (index > 0) SettingsDivider(inset = true)
                         ThemeOptionRow(
                             theme = theme,
@@ -200,32 +235,48 @@ fun ThemesSettingsView(store: SettingsStore) {
                     }
                 }
             }
-            if (headerHeight > 0) {
-                ThemesSoftEdgeBackdrop(
-                    header = headerHeight,
-                    topBackground = canvas,
-                    bottomBackground = colors.groupedCanvas,
-                    opaque = colors.highContrast,
-                )
-            }
-            Box(
-                Modifier
-                    .fillMaxWidth()
-                    // No pull-up under the bar: it's opaque, so that would cut the bubble's top.
-                    .padding(bottom = SoftEdgeBottomInset)
-                    .onSizeChanged { headerHeight = it.height },
-            ) {
-                // A theme or light/dark change swaps the preview.
-                Crossfade(
-                    appTheme to isDark,
-                    animationSpec = MotionRole.Swap.animation(reduceMotion = reduceMotion),
-                    label = "theme-preview",
-                ) { (theme, dark) ->
-                    AppearanceTranscriptPreview(theme, dark)
+            if (previewShown > 0f) {
+                Box(Modifier.graphicsLayer { translationY = -headerHeight * (1f - previewShown) }) {
+                    if (headerHeight > 0) {
+                        ThemesSoftEdgeBackdrop(
+                            header = headerHeight,
+                            topBackground = canvas,
+                            bottomBackground = colors.groupedCanvas,
+                            opaque = colors.highContrast,
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            // No pull-up under the bar: it's opaque, so that would cut the bubble's top.
+                            .padding(bottom = SoftEdgeBottomInset)
+                            .onSizeChanged { headerHeight = it.height },
+                    ) {
+                        // A theme or light/dark change swaps the preview.
+                        Crossfade(
+                            appTheme to isDark,
+                            animationSpec = MotionRole.Swap.animation(reduceMotion = reduceMotion),
+                            label = "theme-preview",
+                        ) { (theme, dark) ->
+                            AppearanceTranscriptPreview(theme, dark)
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+/** The themes whose name or id contains [query], in the picker's order. */
+internal fun themesMatching(query: String): List<AppTheme> {
+    val wanted = query.trim().lowercase(Locale.ROOT)
+    val result = mutableListOf<AppTheme>()
+    for (theme in AppTheme.entries) {
+        if (theme.title.lowercase(Locale.ROOT).contains(wanted) || theme.rawValue.contains(wanted)) {
+            result.add(theme)
+        }
+    }
+    return result
 }
 
 /** The soft scroll edge under the pinned preview, at its defaults. */
