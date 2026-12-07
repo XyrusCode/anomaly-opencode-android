@@ -172,6 +172,7 @@ fun SessionView(
 ) {
     val scrollEdgeBridge = rememberSaveable(saver = SessionScrollEdgeBridge.Saver) { SessionScrollEdgeBridge() }
     val backgroundWorkAnchor = rememberBackgroundWorkAnchor()
+    val goalAnchor = rememberBackgroundWorkAnchor()
     // What the composer shares with the screen around it (the capsule's place, jump to latest, the + menu).
     // The pill a session opens with (a cold launch's reconnect) is there from its first frame, as
     // iOS's is, rather than rising in over the last row a frame later.
@@ -191,6 +192,7 @@ fun SessionView(
     // Saved with the composer's height (the bridge), so a recreated activity's first frame has the transcript's top inset.
     var headerHeight by rememberSaveable { mutableFloatStateOf(SessionHeaderStyle.DEFAULT_HEADER_HEIGHT) }
     var showsBackgroundWork by remember { mutableStateOf(false) }
+    var showsGoal by remember { mutableStateOf(false) }
 
     val headerEnvironment = SessionHeaderStyle.Environment(
         increaseContrast = colors.highContrast,
@@ -211,6 +213,8 @@ fun SessionView(
     }
     val isCovered by store.observe { it.isCovered }
     val isTranscriptCovered by store.observe { it.isTranscriptCovered }
+    val goal by store.observe { it.goal }
+    val isSendingGoalCommand by store.observe { it.isSendingGoalCommand }
     // iOS `floatingCallCoverage(sessionLifecycle)`: what the Living Orb's card covers gives way.
     if (!isInertPreview) {
         SessionFloatingCallCoverage(store, callStore, composerHost, attachmentMenu)
@@ -225,6 +229,7 @@ fun SessionView(
         // Closing the + menu mustn't bring the keyboard back.
         attachmentMenu.attachmentMenuRestoresFocus = false
         showsBackgroundWork = false
+        showsGoal = false
         attachmentMenu.closeAttachmentMenu()
         composerHost.modelPanels?.closeModelPanels()
     }
@@ -249,6 +254,7 @@ fun SessionView(
 
     SideEffect {
         composerHost.backgroundWorkAnchor = backgroundWorkAnchor
+        composerHost.goalAnchor = goalAnchor
         composerHost.isCatchUpCard = onCatchUpOpen != null
         composerHost.connection = listContext.connection
         composerHost.onConnectionAction = onConnectionAction
@@ -289,7 +295,10 @@ fun SessionView(
             waitingSessionIDs = work.waitingSessionIDs,
             probe = work.probe,
             isPresented = showsBackgroundWork,
-            onPresentedChange = { showsBackgroundWork = it },
+            onPresentedChange = {
+                showsBackgroundWork = it
+                if (it) showsGoal = false
+            },
             onOpenSubagent = { store.send(Action.SubagentTapped(it)) },
             onOpenShell = { store.send(Action.ShellOutputTapped(it)) },
             isCovered = composerHost.composerPanelCovers || composerHost.pillsGiveWay,
@@ -302,6 +311,7 @@ fun SessionView(
                 composerHost.dismissComposerKeyboard()
                 attachmentMenu.closeAttachmentMenu()
             },
+            onTapElsewhere = { if (goalAnchor.bounds?.contains(it) == true) showsGoal = true },
             // TalkBack reads the header, then the transcript, then the background-work capsule, then
             // the composer, as VoiceOver reads iOS's top overlay first and the rest top to bottom: the
             // header draws over the transcript, so it came after it (QA P-06). The group is the
@@ -313,6 +323,26 @@ fun SessionView(
                 .semantics { isTraversalGroup = true }
                 .then(if (showsSessionMedia) Modifier.clearAndSetSemantics {} else Modifier),
         ) {
+            GoalPresentation(
+                anchor = goalAnchor,
+                sessionID = work.sessionID,
+                goal = goal,
+                isSending = isSendingGoalCommand,
+                isPresented = showsGoal,
+                onPresentedChange = {
+                    showsGoal = it
+                    if (it) showsBackgroundWork = false
+                },
+                onCommand = { store.send(Action.GoalCommandTapped(it)) },
+                isCovered = composerHost.composerPanelCovers || composerHost.pillsGiveWay,
+                isPaused = isTranscriptCovered,
+                inCall = work.inCall,
+                transcript = scrollEdgeBridge.borrowedDrag,
+                onToggle = {
+                    composerHost.dismissComposerKeyboard()
+                    attachmentMenu.closeAttachmentMenu()
+                },
+            ) {
             Box(Modifier.fillMaxSize().background(colors.canvas)) {
                 ComposedAfterComposer {
                     // Read while measuring, after the header has laid out: the first frame rests the
@@ -415,6 +445,7 @@ fun SessionView(
                     SessionModelPickerOverlays(store, headerHeight)
                     QuoteCommentOverlay(store, Modifier.matchParentSize())
                 }
+            }
             }
         }
         if (!isInertPreview) {

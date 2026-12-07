@@ -78,6 +78,7 @@ import ai.opencode.server.model.OpenCodeProject
 import ai.opencode.server.model.OpenCodeRunError
 import ai.opencode.server.model.OpenCodeSession
 import ai.opencode.server.model.OpenCodeSessionFamily
+import ai.opencode.server.model.OpenCodeGoal
 import ai.opencode.server.model.OpenCodeJob
 import ai.opencode.server.model.OpenCodeShell
 import ai.opencode.server.model.OpenCodeToolCall
@@ -347,6 +348,10 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
         val jobs: Map<String, OpenCodeJob> = emptyMap(),
         /** Jobs that started (the job) or settled (null) since the latest jobs read began. */
         val jobChangesDuringRefresh: Map<String, OpenCodeJob?> = emptyMap(),
+        /** What `/goal` set for the session, kept by `rpc.opencode.goal.changed`. */
+        val goal: OpenCodeGoal? = null,
+        /** Pause, Resume or Clear is on its way. */
+        val isSendingGoalCommand: Boolean = false,
         /** Background rows whose Stop is on its way: script job IDs and subagent session IDs. */
         val stoppingIDs: Set<String> = emptySet(),
         /** Restored live arrivals predate the next list and must be removable by it. */
@@ -699,6 +704,9 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
         data class ShellOutputTapped(val shellID: String) : Action
         data class JobsResponse(val sessionID: String, val jobs: List<OpenCodeJob>) : Action
         data class JobUpdated(val job: OpenCodeJob) : Action
+        data class GoalChanged(val sessionID: String, val goal: OpenCodeGoal?) : Action
+        data class GoalCommandTapped(val command: GoalCommand) : Action
+        data class GoalCommandFinished(val sessionID: String, val failed: Boolean) : Action
         /** Stops a background script: cancels its job. */
         data class BackgroundScriptStopTapped(val jobID: String) : Action
         /** Interrupts the subagent if it runs and cancels every running job in its tree. */
@@ -919,6 +927,7 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
         val shells: List<OpenCodeShell>,
         /** Running jobs in the tree, kept by `experimental.job.updated` while away. */
         val jobs: Map<String, OpenCodeJob> = emptyMap(),
+        val goal: OpenCodeGoal? = null,
         val permissions: List<ai.opencode.server.model.OpenCodePermissionRequest>,
         val forms: List<ai.opencode.server.model.OpenCodeFormRequest>,
         val formAnswers: Map<String, Map<String, OpenCodeFormValue>>,
@@ -968,6 +977,7 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
         data object FamilyRefresh : CancelID
         data object Shells : CancelID
         data object Jobs : CancelID
+        data object Goal : CancelID
         data object Revert : CancelID
         data object MissingFolderMove : CancelID
         data class Interrupt(val generation: Int) : CancelID
@@ -1021,6 +1031,7 @@ class SessionFeature : Reducer<SessionFeature.State, SessionFeature.Action> {
             SessionFeature::reduceModelsAndFamily,
             SessionFeature::reduceBrowserAndBackgroundWork,
             SessionFeature::reduceJobs,
+            SessionFeature::reduceGoal,
             SessionFeature::reduceAttachments,
             SessionFeature::reduceRequests,
             SessionFeature::reduceHistory,

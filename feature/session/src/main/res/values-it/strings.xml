@@ -8,6 +8,18 @@
     <string name="session_background_work_expanded_description">Espanso</string>
     <string name="session_background_work_open_subagent_label">Apri la sessione del subagente</string>
     <string name="session_background_work_show_shell_label">Mostra l\'output della shell</string>
+    <!-- Goal capsule and panel -->
+    <string name="session_goal_show_label">Mostra l\'obiettivo</string>
+    <string name="session_goal_following">Obiettivo in corso</string>
+    <string name="session_goal_paused">Obiettivo in pausa</string>
+    <string name="session_goal_reached">Obiettivo raggiunto</string>
+    <string name="session_goal_status_active">Attivo</string>
+    <string name="session_goal_status_paused">In pausa</string>
+    <string name="session_goal_status_finished">Terminato</string>
+    <string name="session_goal_pause">Pausa</string>
+    <string name="session_goal_resume">Riprendi</string>
+    <string name="session_goal_clear">Cancella</string>
+    <string name="session_goal_command_failed">Impossibile aggiornare l\'obiettivo</string>
     <!-- The session's images and videos, paged in the full-screen viewer -->
     <string name="session_visual_attached_image">Immagine allegata</string>
     <string name="session_visual_tool_image">Immagine dello strumento</string>

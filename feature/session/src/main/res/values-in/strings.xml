@@ -8,6 +8,18 @@
     <string name="session_background_work_expanded_description">Dibentangkan</string>
     <string name="session_background_work_open_subagent_label">Buka sesi subagen</string>
     <string name="session_background_work_show_shell_label">Tampilkan keluaran shell</string>
+    <!-- Goal capsule and panel -->
+    <string name="session_goal_show_label">Tampilkan tujuan</string>
+    <string name="session_goal_following">Mengikuti tujuan</string>
+    <string name="session_goal_paused">Tujuan dijeda</string>
+    <string name="session_goal_reached">Tujuan tercapai</string>
+    <string name="session_goal_status_active">Aktif</string>
+    <string name="session_goal_status_paused">Dijeda</string>
+    <string name="session_goal_status_finished">Selesai</string>
+    <string name="session_goal_pause">Jeda</string>
+    <string name="session_goal_resume">Lanjutkan</string>
+    <string name="session_goal_clear">Bersihkan</string>
+    <string name="session_goal_command_failed">Gagal memperbarui tujuan</string>
     <!-- The session's images and videos, paged in the full-screen viewer -->
     <string name="session_visual_attached_image">Gambar terlampir</string>
     <string name="session_visual_tool_image">Gambar alat</string>

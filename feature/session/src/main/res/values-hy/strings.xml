@@ -8,6 +8,18 @@
     <string name="session_background_work_expanded_description">Ընդարձակված</string>
     <string name="session_background_work_open_subagent_label">Բացել ենթագործակալի նիստը</string>
     <string name="session_background_work_show_shell_label">Ցույց տալ Shell-ի ելքը</string>
+    <!-- Goal capsule and panel -->
+    <string name="session_goal_show_label">Ցույց տալ նպատակը</string>
+    <string name="session_goal_following">Հետևում է նպատակին</string>
+    <string name="session_goal_paused">Նպատակը դադարեցված է</string>
+    <string name="session_goal_reached">Նպատակին հասել է</string>
+    <string name="session_goal_status_active">Ակտիվ</string>
+    <string name="session_goal_status_paused">Դադարեցված է</string>
+    <string name="session_goal_status_finished">Ավարտվել է</string>
+    <string name="session_goal_pause">Դադարեցնել</string>
+    <string name="session_goal_resume">Վերսկսել</string>
+    <string name="session_goal_clear">Մաքրել</string>
+    <string name="session_goal_command_failed">Չհաջողվեց թարմացնել նպատակը</string>
     <!-- The session's images and videos, paged in the full-screen viewer -->
     <string name="session_visual_attached_image">Կցված պատկեր</string>
     <string name="session_visual_tool_image">Գործիքի պատկեր</string>

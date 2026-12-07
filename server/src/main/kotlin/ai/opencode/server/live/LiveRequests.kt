@@ -7,6 +7,7 @@ import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.R
 import ai.opencode.server.model.OpenCodeFormRequest
 import ai.opencode.server.model.OpenCodeFormValue
+import ai.opencode.server.model.OpenCodeGoal
 import ai.opencode.server.model.OpenCodeJob
 import ai.opencode.server.model.OpenCodePendingRequests
 import ai.opencode.server.model.OpenCodePermissionReply
@@ -240,6 +241,25 @@ internal suspend fun requestCancelJob(server: OpenCodeServer, jobID: String) {
     // Cancelling a job that already finished does nothing, so a second copy is harmless.
     perform("/api/experimental/job/$jobID/cancel", method = "POST", idempotency = RequestIdempotency.Idempotent, server = server)
 }
+
+// Goals (the `/goal` plugin's RPC).
+
+@Serializable
+private data class GoalGetBody(val input: Input) {
+    @Serializable data class Input(val sessionID: String)
+}
+
+@Serializable private data class GoalGetPayload(val output: GoalInfo? = null)
+
+internal suspend fun requestGoal(server: OpenCodeServer, directory: String, sessionID: String): OpenCodeGoal? =
+    request<GoalGetPayload>(
+        "/api/rpc/opencode.goal/get",
+        query = locationQuery(directory),
+        method = "POST",
+        body = encodedBody(GoalGetBody(GoalGetBody.Input(sessionID))),
+        idempotency = RequestIdempotency.Idempotent,
+        server = server,
+    ).output?.goal()
 
 // Shells.
 

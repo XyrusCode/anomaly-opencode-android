@@ -17,6 +17,7 @@ import ai.opencode.server.internal.req
 import ai.opencode.server.internal.str
 import ai.opencode.server.internal.stringMap
 import ai.opencode.server.model.OpenCodeImageAttachment
+import ai.opencode.server.model.OpenCodeGoal
 import ai.opencode.server.model.OpenCodeJob
 import ai.opencode.server.model.OpenCodeJSONValue
 import ai.opencode.server.model.OpenCodeMediaReference
@@ -110,6 +111,12 @@ internal data class JobInfo(
         childSessionID = childSessionID,
         startedAt = time?.started?.let(::instantFromMillis),
     )
+}
+
+/** `Goal.State`: only the fields the goal pill reads. */
+@Serializable
+internal data class GoalInfo(val objective: String, val status: String, val reason: String? = null) {
+    fun goal(): OpenCodeGoal? = OpenCodeGoal.Status.of(status)?.let { OpenCodeGoal(objective, it, reason) }
 }
 
 /**

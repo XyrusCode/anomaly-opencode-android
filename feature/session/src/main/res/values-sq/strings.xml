@@ -8,6 +8,18 @@
     <string name="session_background_work_expanded_description">E zgjeruar</string>
     <string name="session_background_work_open_subagent_label">Hap sesionin e nënagjentit</string>
     <string name="session_background_work_show_shell_label">Trego daljen e guaskës</string>
+    <!-- Goal capsule and panel -->
+    <string name="session_goal_show_label">Trego objektivin</string>
+    <string name="session_goal_following">Duke ndjekur objektivin</string>
+    <string name="session_goal_paused">Objektivi në pauzë</string>
+    <string name="session_goal_reached">Objektivi u arrit</string>
+    <string name="session_goal_status_active">Aktiv</string>
+    <string name="session_goal_status_paused">Në pauzë</string>
+    <string name="session_goal_status_finished">Përfundoi</string>
+    <string name="session_goal_pause">Ndalo përkohësisht</string>
+    <string name="session_goal_resume">Vazhdo</string>
+    <string name="session_goal_clear">Pastro</string>
+    <string name="session_goal_command_failed">Nuk u përditësua dot objektivi</string>
     <!-- The session's images and videos, paged in the full-screen viewer -->
     <string name="session_visual_attached_image">Imazh i bashkëngjitur</string>
     <string name="session_visual_tool_image">Imazhi i mjetit</string>

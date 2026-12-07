@@ -8,6 +8,18 @@
     <string name="session_background_work_expanded_description">Rozbalené</string>
     <string name="session_background_work_open_subagent_label">Otvoriť reláciu subagenta</string>
     <string name="session_background_work_show_shell_label">Zobraziť výstup shellu</string>
+    <!-- Goal capsule and panel -->
+    <string name="session_goal_show_label">Zobraziť cieľ</string>
+    <string name="session_goal_following">Sledovanie cieľa</string>
+    <string name="session_goal_paused">Cieľ pozastavený</string>
+    <string name="session_goal_reached">Cieľ dosiahnutý</string>
+    <string name="session_goal_status_active">Aktívne</string>
+    <string name="session_goal_status_paused">Pozastavené</string>
+    <string name="session_goal_status_finished">Dokončené</string>
+    <string name="session_goal_pause">Pozastaviť</string>
+    <string name="session_goal_resume">Pokračovať</string>
+    <string name="session_goal_clear">Vymazať</string>
+    <string name="session_goal_command_failed">Nepodarilo sa aktualizovať cieľ</string>
     <!-- The session's images and videos, paged in the full-screen viewer -->
     <string name="session_visual_attached_image">Priložený obrázok</string>
     <string name="session_visual_tool_image">Obrázok z nástroja</string>

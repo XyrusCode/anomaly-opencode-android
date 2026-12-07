@@ -9,6 +9,7 @@ import ai.opencode.server.live.WAIT_POLL_TIMEOUT
 import ai.opencode.server.live.awaitResponse
 import ai.opencode.server.model.FileReadTarget
 import ai.opencode.server.model.OpenCodeDelivery
+import ai.opencode.server.model.OpenCodeGoal
 import ai.opencode.server.model.OpenCodeOutgoingAttachment
 import ai.opencode.server.model.OpenCodeJob
 import ai.opencode.server.model.OpenCodeShell
@@ -244,6 +245,25 @@ class WireRequestTests {
             assertEquals(listOf("GET /api/experimental/job", "POST /api/experimental/job/cm_1/cancel"), requests.map { it.route })
             assertEquals(listOf("sessionID" to "ses_1", "descendants" to "true", "status" to "running"), requests[0].queryItems)
             assertTrue(requests[1].queryItems.isEmpty())
+        }
+    }
+
+    @Test
+    fun goalReadPostsTheSessionToTheGoalRPC() = runTest {
+        var reply = """{"output":{"id":"g","objective":"Ship it","status":"complete","reason":"Done","rounds":0,"maxRounds":50,"boot":"b","updatedAt":7}}"""
+        val fixture = WireFixture { Reply.Json(200, reply) }
+        withFixture(fixture) {
+            assertEquals(
+                OpenCodeGoal(objective = "Ship it", status = OpenCodeGoal.Status.Complete, reason = "Done"),
+                OpenCodeClient.liveValue.goal(fixture.server, "/work/repo", "ses_1"),
+            )
+            reply = """{"output":null}"""
+            assertNull(OpenCodeClient.liveValue.goal(fixture.server, "/work/repo", "ses_1"))
+
+            val request = fixture.requests.first()
+            assertEquals("POST /api/rpc/opencode.goal/get", request.route)
+            assertEquals(listOf("location[directory]" to "/work/repo"), request.queryItems)
+            assertEquals(json("""{"input":{"sessionID":"ses_1"}}"""), request.json())
         }
     }
 

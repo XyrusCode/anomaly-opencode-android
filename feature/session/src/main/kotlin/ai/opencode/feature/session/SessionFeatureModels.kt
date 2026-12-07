@@ -370,6 +370,8 @@ private fun SessionFeature.familyPicked(id: String, state: State): Reduced<State
     val outbox = restoreOutbox(next)
     next = outbox.state.copy(
         shells = emptyList(),
+        goal = null,
+        isSendingGoalCommand = false,
         restoredShellIDs = emptySet(),
         endedShellIDs = emptySet(),
         shellOutput = null,

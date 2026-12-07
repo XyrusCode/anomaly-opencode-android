@@ -455,7 +455,7 @@ private val HANDLED_TYPES = setOf(
     "session.retry.scheduled", "session.compaction.started",
     "session.compaction.ended", "session.compaction.failed", "session.shell.started", "session.shell.ended",
     "permission.asked", "form.created", "permission.replied", "form.replied", "form.cancelled",
-    "shell.created", "shell.exited", "shell.deleted", "experimental.job.updated",
+    "shell.created", "shell.exited", "shell.deleted", "experimental.job.updated", "rpc.opencode.goal.changed",
     "project.updated",
     "model.updated", "provider.updated", "agent.updated",
 )
@@ -479,6 +479,7 @@ internal fun decodeStreamFrame(text: String): OpenCodeServerEvent? {
     if (type !in HANDLED_TYPES) return null
     // A job's `info` isn't a shell's: it decodes on its own.
     if (type == "experimental.job.updated") return decodeJobUpdated(envelope["data"])
+    if (type == "rpc.opencode.goal.changed") return decodeGoalChanged(envelope["data"])
     val data: EventPayload? = envelope["data"]?.takeUnless { it is JsonNull }?.let(::decodePayload)
     return serverEvent(type, data)
 }
@@ -491,6 +492,16 @@ private fun decodeJobUpdated(element: JsonElement?): OpenCodeServerEvent? {
         null
     }
 }
+
+@Serializable private data class GoalChangedPayload(val sessionID: String, val goal: GoalInfo? = null)
+
+private fun decodeGoalChanged(element: JsonElement?): OpenCodeServerEvent? =
+    try {
+        val payload = WireJson.decodeFromJsonElement(GoalChangedPayload.serializer(), element ?: return null)
+        OpenCodeServerEvent.GoalChanged(payload.sessionID, payload.goal?.goal())
+    } catch (_: Exception) {
+        null
+    }
 
 private fun decodePayload(element: JsonElement): EventPayload? =
     try { WireJson.decodeFromJsonElement(EventPayload.serializer(), element) } catch (_: Exception) { null }

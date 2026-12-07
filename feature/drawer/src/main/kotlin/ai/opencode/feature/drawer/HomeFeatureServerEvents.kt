@@ -189,6 +189,16 @@ internal fun HomeFeature.reduceServerEvent(state: State, event: OpenCodeServerEv
             return Reduced(s, forwardToScreens(s, SessionFeature.Action.JobUpdated(event.job)) { it.session != null })
         }
 
+        is OpenCodeServerEvent.GoalChanged -> {
+            val snapshot = state.sessionSnapshots[event.sessionID]
+            val s = if (snapshot == null || snapshot.goal == event.goal) {
+                state
+            } else {
+                state.copy(sessionSnapshots = state.sessionSnapshots + (event.sessionID to snapshot.copy(goal = event.goal)))
+            }
+            return Reduced(s, forwardToSession(s, event.sessionID, SessionFeature.Action.GoalChanged(event.sessionID, event.goal)))
+        }
+
         is OpenCodeServerEvent.ExecutionStarted -> {
             val sessionID = event.sessionID
             var s = state

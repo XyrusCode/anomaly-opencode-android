@@ -13,6 +13,7 @@ import ai.opencode.server.OpenCodeLiveContentEvent.ToolInputDelta
 import ai.opencode.server.live.decodeStreamFrame
 import ai.opencode.server.live.decodeTranscriptPage
 import ai.opencode.server.model.OpenCodeDelivery
+import ai.opencode.server.model.OpenCodeGoal
 import ai.opencode.server.model.OpenCodeJSONValue
 import ai.opencode.server.model.OpenCodeJob
 import ai.opencode.server.model.OpenCodeShell
@@ -167,6 +168,21 @@ class OpenCodeEventDecodingTests {
             assertEquals(OpenCodeServerEvent.JobUpdated(OpenCodeJob(id = "j5", kind = OpenCodeJob.Kind.CodeMode, sessionID = "s", isRunning = false, startedAt = Instant.ofEpochMilli(7))), ended)
         }
         assertNull(decodeStreamFrame("""{"type":"experimental.job.updated","data":{"info":{"id":"j"}}}"""))
+    }
+
+    @Test
+    fun goalChangedFramesDecodeTheGoalAndItsRemoval() {
+        fun frame(goal: String) = """{"type":"rpc.opencode.goal.changed","data":{"sessionID":"s","goal":$goal}}"""
+        assertEquals(
+            OpenCodeServerEvent.GoalChanged("s", OpenCodeGoal(objective = "Ship it", status = OpenCodeGoal.Status.Active)),
+            decodeStreamFrame(frame("""{"id":"g","objective":"Ship it","status":"active","rounds":0,"maxRounds":50,"boot":"b","updatedAt":7}""")),
+        )
+        assertEquals(
+            OpenCodeServerEvent.GoalChanged("s", OpenCodeGoal(objective = "Ship it", status = OpenCodeGoal.Status.Paused, reason = "Paused by the user")),
+            decodeStreamFrame(frame("""{"id":"g","objective":"Ship it","status":"paused","reason":"Paused by the user"}""")),
+        )
+        assertEquals(OpenCodeServerEvent.GoalChanged("s", null), decodeStreamFrame(frame("null")))
+        assertNull(decodeStreamFrame("""{"type":"rpc.opencode.goal.changed","data":{"goal":null}}"""))
     }
 
     @Test

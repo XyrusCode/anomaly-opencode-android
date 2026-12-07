@@ -18,6 +18,7 @@ import ai.opencode.feature.session.SessionTestSupport.testServer
 import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.model.OpenCodeDelivery
+import ai.opencode.server.model.OpenCodeGoal
 import ai.opencode.server.model.OpenCodeJSONValue
 import ai.opencode.server.model.OpenCodeJob
 import ai.opencode.server.model.OpenCodeModelCatalog
@@ -987,6 +988,33 @@ class BackgroundWorkTests {
             it.copy(
                 stoppingIDs = emptySet(),
                 items = it.items + OpenCodeTranscriptItem.Info(id = "info-00000000-0000-0000-0000-000000000000", text = "Couldn’t stop script"),
+            )
+        }
+    }
+
+    @Test fun goalEventsSetTheGoalAndItsButtonsSendTheGoalCommand() = sessionTest { h ->
+        val goal = OpenCodeGoal(objective = "Ship it", status = OpenCodeGoal.Status.Active)
+        val sent = LockIsolated(listOf<String>())
+        val store = h.store(h.state()) {
+            this[OpenCodeClient] = this[OpenCodeClient].copy(sendCommand = { _, sessionID, name, text, _, _ -> sent.update { it + "$sessionID /$name $text" } })
+        }
+        store.send(Action.GoalChanged(session.id, goal)) { it.copy(goal = goal) }
+        store.send(Action.GoalChanged("ses_elsewhere", null))
+        store.send(Action.GoalCommandTapped(GoalCommand.Pause)) { it.copy(isSendingGoalCommand = true) }
+        store.receive(Action.GoalCommandFinished(session.id, failed = false)) { it.copy(isSendingGoalCommand = false) }
+        assertEquals(listOf("${session.id} /goal pause"), sent.value)
+    }
+
+    @Test fun aFailedGoalCommandSaysSo() = sessionTest { h ->
+        val store = h.store(h.state()) {
+            this[UuidClient] = UuidClient.incrementing()
+            this[OpenCodeClient] = this[OpenCodeClient].copy(sendCommand = { _, _, _, _, _, _ -> throw OpenCodeClientError("Down") })
+        }
+        store.send(Action.GoalCommandTapped(GoalCommand.Clear)) { it.copy(isSendingGoalCommand = true) }
+        store.receive(Action.GoalCommandFinished(session.id, failed = true)) {
+            it.copy(
+                isSendingGoalCommand = false,
+                items = it.items + OpenCodeTranscriptItem.Info(id = "info-00000000-0000-0000-0000-000000000000", text = "Couldn’t update the goal"),
             )
         }
     }

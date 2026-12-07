@@ -8,6 +8,18 @@
     <string name="session_background_work_expanded_description">已展開</string>
     <string name="session_background_work_open_subagent_label">開啟子代理的工作階段</string>
     <string name="session_background_work_show_shell_label">顯示 Shell 的輸出</string>
+    <!-- Goal capsule and panel -->
+    <string name="session_goal_show_label">顯示目標</string>
+    <string name="session_goal_following">目標進行中</string>
+    <string name="session_goal_paused">目標已暫停</string>
+    <string name="session_goal_reached">目標已達成</string>
+    <string name="session_goal_status_active">進行中</string>
+    <string name="session_goal_status_paused">已暫停</string>
+    <string name="session_goal_status_finished">已完成</string>
+    <string name="session_goal_pause">暫停</string>
+    <string name="session_goal_resume">繼續</string>
+    <string name="session_goal_clear">清除</string>
+    <string name="session_goal_command_failed">無法更新目標</string>
     <!-- The session's images and videos, paged in the full-screen viewer -->
     <string name="session_visual_attached_image">附加圖片</string>
     <string name="session_visual_tool_image">工具圖片</string>

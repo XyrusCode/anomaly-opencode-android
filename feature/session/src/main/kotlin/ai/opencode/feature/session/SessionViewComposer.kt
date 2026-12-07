@@ -59,6 +59,7 @@ import ai.opencode.feature.voice.ComposerSurface as VoiceComposerSurface
 import ai.opencode.feature.voice.VoiceStoreOf
 import ai.opencode.feature.voice.hiddenUnderFloatingCall
 import ai.opencode.feature.voice.holdsClientToolCard
+import ai.opencode.server.model.OpenCodeGoal
 import ai.opencode.server.model.OpenCodeImageAttachment
 import ai.opencode.server.model.OpenCodeProject
 import ai.opencode.server.model.OpenCodeQueuedInput
@@ -206,6 +207,8 @@ class SessionComposerHost {
     var borrowedDrag: TranscriptBorrowedDrag? by mutableStateOf(null)
     /** Where [BackgroundWorkPresentation] draws the capsule (iOS `backgroundActivityAnchor()`). */
     var backgroundWorkAnchor: BackgroundWorkAnchor? by mutableStateOf(null)
+    /** Where [GoalPresentation] draws the goal capsule. */
+    var goalAnchor: BackgroundWorkAnchor? by mutableStateOf(null)
     /** Catch Up's card: no project list, no swipe-up focus, its own side clearance. */
     var isCatchUpCard by mutableStateOf(false)
 
@@ -444,6 +447,7 @@ internal data class ComposerSnapshot(
     val backgroundAgents: Int,
     val backgroundShells: Int,
     val backgroundScripts: Int,
+    val goal: OpenCodeGoal.Status?,
     val queuedMessages: List<OpenCodeQueuedInput>,
     val settledRequestLoadError: String?,
     val canChooseProject: Boolean,
@@ -454,6 +458,9 @@ internal data class ComposerSnapshot(
     val composerFocusRequest: Int,
 ) {
     val hasBackgroundWork: Boolean get() = backgroundAgents > 0 || backgroundShells > 0 || backgroundScripts > 0
+
+    /** A capsule stands at the pill row's leading end. */
+    val hasCapsules: Boolean get() = hasBackgroundWork || goal != null
 
     companion object {
         fun of(state: SessionFeature.State): ComposerSnapshot {
@@ -495,6 +502,7 @@ internal data class ComposerSnapshot(
                 backgroundAgents = state.activeSubagents.size,
                 backgroundShells = state.backgroundShells.size,
                 backgroundScripts = state.backgroundScripts.size,
+                goal = state.goal?.status,
                 queuedMessages = state.queuedInputRows.filter { it.waitsInQueuedPill },
                 settledRequestLoadError = state.settledRequestLoadError,
                 canChooseProject = state.canChooseProject,
@@ -575,8 +583,9 @@ fun SessionComposer(
         send = { store.send(Action.Autocomplete(it)) },
     )
     host.focusAction = env.focus
-    // The background-work capsule above rides the request panel's room as it animates.
+    // The capsules above ride the request panel's room as it animates.
     host.backgroundWorkAnchor?.motion = { view.requestPanelShown.value * 1000f + view.requestPanelReveal.value }
+    host.goalAnchor?.motion = host.backgroundWorkAnchor?.motion ?: { 0f }
     host.dismissAction = env.dismissKeyboard
     SideEffect {
         host.autocompleteCovers = autocomplete.isOpen
@@ -1011,7 +1020,7 @@ private fun SessionComposerEnv.ComposerAreaContent(modifier: Modifier) {
         // These float under the column, so a panel grown out of the composer takes the taps over them.
         // Without pills, the jump button floats where their row would be, so showing it never
         // changes the transcript's insets.
-        if (!s.hasBackgroundWork && s.queuedMessages.isEmpty()) {
+        if (!s.hasCapsules && s.queuedMessages.isEmpty()) {
             HiddenUnderComposerPanel(
                 host.composerPanelCovers,
                 Modifier
@@ -1048,7 +1057,7 @@ private fun SessionComposerEnv.ComposerAreaContent(modifier: Modifier) {
             // The pill row joining or leaving moves the composer's top, and the transcript riding
             // it, on the row's own curve.
             AnimatedVisibility(
-                visible = (s.hasBackgroundWork || s.queuedMessages.isNotEmpty()) && pillsFit,
+                visible = (s.hasCapsules || s.queuedMessages.isNotEmpty()) && pillsFit,
                 enter = expandVertically(composerColumnAnimation(opening = true, IntSize.VisibilityThreshold), Alignment.Bottom, clip = false),
                 exit = shrinkVertically(composerColumnAnimation(opening = false, IntSize.VisibilityThreshold), Alignment.Bottom, clip = false),
             ) {
@@ -1163,8 +1172,8 @@ private fun SessionComposerEnv.DraftProjectsOverlay(modifier: Modifier) {
 // region Pills
 
 /**
- * One row (background work on the left; queued messages and the jump button on the right), stacking
- * only when the two pills overflow it at full width. The jump button never decides that: it joins the
+ * One row (background work, then the goal, on the left; queued messages and the jump button on the
+ * right), stacking only when the pills overflow it at full width. The jump button never decides that: it joins the
  * queued pill's row when its slot fits too, and otherwise floats above the rows' top end, so its coming
  * and going never changes their height.
  */
@@ -1172,9 +1181,10 @@ private fun SessionComposerEnv.DraftProjectsOverlay(modifier: Modifier) {
 private fun SessionComposerEnv.ComposerPills() {
     val hasActivity = s.hasBackgroundWork
     val hasQueued = s.queuedMessages.isNotEmpty()
-    if (!hasActivity && !hasQueued) return
+    if (!s.hasCapsules && !hasQueued) return
     val showsJump = host.showsJumpButton && !holdsClientToolCard
     val activity: @Composable () -> Unit = { if (hasActivity) BackgroundActivity() }
+    val goal: @Composable () -> Unit = { GoalActivity() }
     val queued: @Composable () -> Unit = { QueuedActivity(hasQueued) }
     // Beside the queued pill the jump slot carries its own gap, so the queued pill slides over as it closes.
     val jump: @Composable (Boolean) -> Unit = { collapsesSlot ->
@@ -1182,42 +1192,49 @@ private fun SessionComposerEnv.ComposerPills() {
     }
     val jumpInRow: @Composable () -> Unit = { jump(true) }
     val jumpAlone: @Composable () -> Unit = { jump(false) }
-    val height = remember { PillRowsHeight() }
+    val height = remember { PillRowsLength() }
+    val goalLeft = remember { PillRowsLength() }
     val scope = rememberCoroutineScope()
     SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
         val width = constraints.maxWidth
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val activityPill = subcompose(PillSlot.Activity, activity).firstOrNull()?.measure(loose)
+        val goalPill = subcompose(PillSlot.Goal, goal).firstOrNull()?.measure(loose)
         val queuedPill = subcompose(PillSlot.Queued, queued).firstOrNull()?.measure(loose)
         val activityWidth = if (activityPill != null) activityPill.width + 8.dp.roundToPx() else 0
+        val capsulesWidth = activityWidth + if (goalPill != null) goalPill.width + 8.dp.roundToPx() else 0
+        val capsulesHeight = maxOf(activityPill?.height ?: 0, goalPill?.height ?: 0)
         val queuedWidth = queuedPill?.width ?: 0
         // The slot fully open, so the jump button showing or not never changes where it stands.
         val jumpSlot = (if (queuedPill != null) 48f + JumpToLatestPillMotion.gap else 48f).dp.roundToPx()
-        val stacks = activityPill != null && queuedPill != null && activityWidth + queuedWidth > width
-        val jumpFits = if (stacks) queuedWidth + jumpSlot <= width else activityWidth + queuedWidth + jumpSlot <= width
+        val stacks = capsulesWidth > 0 && queuedPill != null && capsulesWidth + queuedWidth > width
+        val jumpFits = if (stacks) queuedWidth + jumpSlot <= width else capsulesWidth + queuedWidth + jumpSlot <= width
         val jumpContent = if (queuedPill != null && jumpFits) jumpInRow else jumpAlone
         val jumpPill = subcompose(PillSlot.Jump, jumpContent).single().measure(loose)
         val jumpWidth = if (jumpFits) jumpPill.width else 0
-        // The row that holds the queued pill (and the jump button when it fits); background work stands above it when stacked.
-        val bottomRow = maxOf(queuedPill?.height ?: 0, if (jumpFits) jumpPill.height else 0, if (stacks) 0 else activityPill?.height ?: 0)
-        val target = if (stacks) activityPill.height + 10.dp.roundToPx() + bottomRow else bottomRow
+        // The row that holds the queued pill (and the jump button when it fits); the capsules stand above it when stacked.
+        val bottomRow = maxOf(queuedPill?.height ?: 0, if (jumpFits) jumpPill.height else 0, if (stacks) 0 else capsulesHeight)
+        val target = if (stacks) capsulesHeight + 10.dp.roundToPx() + bottomRow else bottomRow
         val shown = height.measure(target, scope) { opening -> composerColumnAnimation(opening, Int.VisibilityThreshold) }
+        // The goal slides over as background work joins or leaves beside it.
+        val goalX = goalLeft.measure(activityWidth, scope) { opening -> composerColumnAnimation(opening, Int.VisibilityThreshold) }
         val floatingY = -(48 + ComposerTunables.pillGap + host.orbClearance).dp.roundToPx()
         layout(width, shown) {
             val bottomRowTop = shown - bottomRow
             if (activityPill != null) {
                 activityPill.placeRelative(0, if (stacks) 0 else (bottomRow - activityPill.height) / 2)
             }
+            goalPill?.placeRelative(goalX, if (stacks) 0 else (bottomRow - goalPill.height) / 2)
             queuedPill?.placeRelative(width - jumpWidth - queuedPill.width, bottomRowTop + (bottomRow - queuedPill.height) / 2)
             jumpPill.placeRelative(width - jumpPill.width, if (jumpFits) bottomRowTop + (bottomRow - jumpPill.height) / 2 else floatingY)
         }
     }
 }
 
-private enum class PillSlot { Activity, Queued, Jump }
+private enum class PillSlot { Activity, Goal, Queued, Jump }
 
-/** The pill rows' height, moving on the composer column's curve when they stack or unstack, and at rest at first. */
-private class PillRowsHeight {
+/** A length in the pill rows (their height, the goal's place), moving on the composer column's curve when it changes, and at rest at first. */
+private class PillRowsLength {
     private var animation: Animatable<Int, AnimationVector1D>? = null
 
     fun measure(target: Int, scope: CoroutineScope, spec: (opening: Boolean) -> AnimationSpec<Int>): Int {
@@ -1243,6 +1260,14 @@ private fun SessionComposerEnv.BackgroundActivity() {
         scripts = s.backgroundScripts,
         modifier = if (anchor != null) Modifier.backgroundActivityAnchor(anchor) else Modifier,
     )
+}
+
+/** The goal capsule's place in the pill row; [GoalPresentation] draws it. */
+@Composable
+private fun SessionComposerEnv.GoalActivity() {
+    val status = s.goal ?: return
+    val anchor = host.goalAnchor
+    GoalCapsuleSpace(status, if (anchor != null) Modifier.backgroundActivityAnchor(anchor) else Modifier)
 }
 
 /** iOS `queuedActivity`: delivered or sent now, a message lifts out toward the transcript. */
