@@ -53,8 +53,11 @@ import ai.opencode.feature.transcript.user.findActivity
 import ai.opencode.feature.transcript.user.userRunJoin
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityManager
+import android.os.Build
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.MutableTransitionState
@@ -173,6 +176,15 @@ private fun ReplySelectionBackHandler(selection: TranscriptReplySelection) {
     if (!selection.isSelected || WindowInsets.isImeVisible) return
     val activity = LocalContext.current.findActivity() ?: return
     DisposableEffect(activity, selection) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val dispatcher = (activity as? OnBackPressedDispatcherOwner)?.onBackPressedDispatcher
+                ?: return@DisposableEffect onDispose { }
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = selection.clear(byReader = true)
+            }
+            dispatcher.addCallback(callback)
+            return@DisposableEffect onDispose { callback.remove() }
+        }
         val callback = OnBackInvokedCallback { selection.clear(byReader = true) }
         // At the app's own priority, registered as the selection begins: what opens over it later
         // (the drawer, a menu, an in-window sheet) registers after it and takes Back first.

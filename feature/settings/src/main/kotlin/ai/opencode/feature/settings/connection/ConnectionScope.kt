@@ -4,8 +4,11 @@ import ai.opencode.core.motion.rememberReduceMotion
 import ai.opencode.core.ui.OpenCodeTheme
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
+import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.Build
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +20,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.currentStateAsState
@@ -166,8 +171,13 @@ internal class ConnectionScopeRenderer {
     var highContrast = false
 
     private val raster = ConnectionTraceRaster()
-    private val shader = RuntimeShader(ConnectionScopeShaders.CONNECTION_SCOPE_FRAGMENT)
-    private val brush = ShaderBrush(shader)
+    private val shader: Shader? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        RuntimeShader(ConnectionScopeShaders.CONNECTION_SCOPE_FRAGMENT)
+    } else {
+        null
+    }
+    private val brush: ShaderBrush? = shader?.let { ShaderBrush(it) }
+    private val fallbackPaint = Paint().apply { isFilterBitmap = false }
     private var grid: DotScopeGrid? = null
     /** Two fields, alternated per frame, so the render thread never reads one being written. */
     private var fields: List<Pair<Bitmap, BitmapShader>> = emptyList()
@@ -193,9 +203,9 @@ internal class ConnectionScopeRenderer {
             pixels = IntArray(next.count)
             fields = List(2) {
                 val bitmap = Bitmap.createBitmap(next.columns, next.rows, Bitmap.Config.ARGB_8888)
-                bitmap to BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                    filterMode = BitmapShader.FILTER_MODE_NEAREST
-                }
+                val fieldShader = BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) fieldShader.filterMode = BitmapShader.FILTER_MODE_NEAREST
+                bitmap to fieldShader
             }
             frameIndex = 0
         }
@@ -226,6 +236,24 @@ internal class ConnectionScopeRenderer {
 
         raster.render(monitor.health, grid, now, elapsed, isStill, highContrast, pixels)
         bitmap.setPixels(pixels, 0, grid.columns, 0, 0, grid.columns, grid.rows)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            scope.drawIntoCanvas {
+                it.nativeCanvas.drawBitmap(
+                    bitmap,
+                    null,
+                    Rect(
+                        grid.originX.toInt(),
+                        grid.originY.toInt(),
+                        (grid.originX + grid.columns * grid.pitch).toInt(),
+                        (grid.originY + grid.rows * grid.pitch).toInt(),
+                    ),
+                    fallbackPaint,
+                )
+            }
+            return
+        }
+        val shader = shader as RuntimeShader
+        val brush = brush ?: return
         shader.setInputShader("field", fieldShader)
 
         val (main, mainCore) = trace!!

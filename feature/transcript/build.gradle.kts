@@ -10,6 +10,8 @@ android {
 // app.
 dependencies {
     api(project(":feature:media"))
+    // OnBackPressedDispatcher for the selection Back handlers below API 33.
+    implementation(libs.androidx.activity.compose)
     implementation(libs.coil.compose)
     implementation(libs.jlatexmath.android)
     // android.icu (time stamps), MimeTypeMap/Uri/ClipData (drag payloads) in JVM tests.

@@ -19,6 +19,8 @@ import android.window.BackEvent
 import android.window.OnBackAnimationCallback
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -1560,6 +1562,15 @@ internal fun MediaBackHandler(enabled: Boolean, onBack: () -> Unit) {
     val currentOnBack by rememberUpdatedState(onBack)
     DisposableEffect(activity, enabled) {
         if (!enabled) return@DisposableEffect onDispose { }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val dispatcher = (activity as? OnBackPressedDispatcherOwner)?.onBackPressedDispatcher
+                ?: return@DisposableEffect onDispose { }
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = currentOnBack()
+            }
+            dispatcher.addCallback(callback)
+            return@DisposableEffect onDispose { callback.remove() }
+        }
         val callback = OnBackInvokedCallback { currentOnBack() }
         activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
         onDispose { activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback) }
@@ -1586,6 +1597,15 @@ internal fun MediaPredictiveBackHandler(
     val currentOnInvoked by rememberUpdatedState(onInvoked)
     DisposableEffect(activity, enabled) {
         if (!enabled) return@DisposableEffect onDispose { }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val dispatcher = (activity as? OnBackPressedDispatcherOwner)?.onBackPressedDispatcher
+                ?: return@DisposableEffect onDispose { }
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = currentOnInvoked()
+            }
+            dispatcher.addCallback(callback)
+            return@DisposableEffect onDispose { callback.remove() }
+        }
         // Android 13 reports no gesture progress to apps, so back there only dismisses.
         val callback = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             OnBackInvokedCallback { currentOnInvoked() }

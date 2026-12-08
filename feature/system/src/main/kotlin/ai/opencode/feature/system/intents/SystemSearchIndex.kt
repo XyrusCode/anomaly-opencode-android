@@ -177,5 +177,5 @@ internal object SystemSearchIndex {
         if (failures != 0) AppLog.app.debug { "System search $what failed count=$failures" }
     }
 
-    private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8).replace("+", "%20")
+    private fun encode(value: String): String = URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
 }

@@ -28,8 +28,11 @@ import ai.opencode.server.model.SessionLink
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.os.Build
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -589,6 +592,15 @@ private fun SelectionBackHandler(onBack: () -> Unit) {
     val activity = LocalContext.current.findActivity() ?: return
     val current by rememberUpdatedState(onBack)
     DisposableEffect(activity) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val dispatcher = (activity as? OnBackPressedDispatcherOwner)?.onBackPressedDispatcher
+                ?: return@DisposableEffect onDispose { }
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = current()
+            }
+            dispatcher.addCallback(callback)
+            return@DisposableEffect onDispose { callback.remove() }
+        }
         val callback = OnBackInvokedCallback { current() }
         // Above the app's own handlers (default priority), below a full-screen viewer (overlay).
         activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT + 1, callback)
