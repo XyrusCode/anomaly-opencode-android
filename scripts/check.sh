@@ -15,4 +15,4 @@ if [[ $# -gt 0 ]]; then
   for module in "$@"; do tasks+=("$module:assembleDebug" "$module:lintDebug" "$module:testDebugUnitTest"); done
   exec ./gradlew "${tasks[@]}"
 fi
-exec ./gradlew assembleDebug lintDebug testDebugUnitTest --continue
+exec ./gradlew assembleDebug lintDebug testDebugUnitTest
