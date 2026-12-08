@@ -158,7 +158,12 @@ internal class LiveHaptics(context: Context) {
             grainEffects[index] = effect
         }
         runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) vibrator.vibrate(effect, touch) else vibrator.vibrate(effect)
+            val attributes = touch
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && attributes != null) {
+                vibrator.vibrate(effect, attributes)
+            } else {
+                vibrator.vibrate(effect)
+            }
         }.onFailure { AppLog.app.error { "Field haptic failed: ${it::class.java.simpleName}" } }
     }
 
