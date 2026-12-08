@@ -20,7 +20,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.InputStream
 import java.util.Locale
 import java.util.UUID
 
@@ -141,7 +143,7 @@ object ComposerUriStaging {
             throw error
         }
         val declared = resolver.getType(source)?.takeIf { it != "application/octet-stream" }
-        val head = runCatching { destination.inputStream().use { it.readNBytes(4096) } }.getOrDefault(ByteArray(0))
+        val head = runCatching { destination.inputStream().use { it.readHead(4096) } }.getOrDefault(ByteArray(0))
         return ComposerStagedFile(
             id = id,
             name = fileName,
@@ -192,4 +194,16 @@ object ComposerPickers {
     /** A picked item whose type is a movie. */
     fun isVideo(uri: Uri, context: Context = dependency(AppContext)): Boolean =
         context.contentResolver.getType(uri)?.startsWith("video/") == true
+}
+
+/** The first [limit] bytes of the stream, or fewer at its end. */
+private fun InputStream.readHead(limit: Int): ByteArray {
+    val head = ByteArrayOutputStream(limit)
+    val buffer = ByteArray(limit)
+    while (head.size() < limit) {
+        val read = read(buffer, 0, limit - head.size())
+        if (read <= 0) break
+        head.write(buffer, 0, read)
+    }
+    return head.toByteArray()
 }
