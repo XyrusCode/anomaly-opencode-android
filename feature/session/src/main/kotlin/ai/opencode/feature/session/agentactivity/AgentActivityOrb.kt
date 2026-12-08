@@ -1,5 +1,10 @@
 package ai.opencode.feature.session.agentactivity
 
+import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
@@ -201,18 +206,64 @@ object AgentActivityOrb {
         val m = margin(sizeDp) * density
         val side = box + 2 * m
         val packed = pack(field, cells, area = side, size = sizeDp, density = density, dark = dark, out = scratch)
-        val shader = AgentActivityShaders.orbShader
-        shader.setFloatUniform("header0", packed.header0)
-        shader.setFloatUniform("header1", packed.header1)
-        shader.setFloatUniform("glowRGB", packed.glowRGB)
-        shader.setFloatUniform("neutral", packed.neutral)
-        shader.setFloatUniform("neutralCore", packed.neutralCore)
-        shader.setFloatUniform("accent", packed.accent)
-        shader.setFloatUniform("accentCore", packed.accentCore)
-        shader.setFloatUniform("cells", packed.cells)
         translate((size.width - box) / 2 - m, (size.height - box) / 2 - m) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                drawOrbFallback(packed)
+                return@translate
+            }
+            val shader = AgentActivityShaders.orbShader as RuntimeShader
+            shader.setFloatUniform("header0", packed.header0)
+            shader.setFloatUniform("header1", packed.header1)
+            shader.setFloatUniform("glowRGB", packed.glowRGB)
+            shader.setFloatUniform("neutral", packed.neutral)
+            shader.setFloatUniform("neutralCore", packed.neutralCore)
+            shader.setFloatUniform("accent", packed.accent)
+            shader.setFloatUniform("accentCore", packed.accentCore)
+            shader.setFloatUniform("cells", packed.cells)
             drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, side, side, AgentActivityShaders.orbPaint) }
         }
+    }
+
+    /** The orb without AGSL: the central glow and each lit dot as plain circles. */
+    private fun DrawScope.drawOrbFallback(p: Packed) {
+        val pitch = p.header0[2]
+        val origin = p.header0[0]
+        val centre = Offset(origin + 3.5f * pitch, origin + 3.5f * pitch)
+        val glowAmount = p.header1[0]
+        val glowPeak = p.header1[1]
+        if (glowAmount > 1e-3f && glowPeak > 1e-3f) {
+            val glow = Color(p.glowRGB[0], p.glowRGB[1], p.glowRGB[2], (glowPeak * glowAmount).coerceIn(0f, 1f))
+            val radius = 3.6f * 2.2f * pitch
+            drawCircle(
+                brush = Brush.radialGradient(0f to glow, 1f to Color.Transparent, center = centre, radius = radius),
+                radius = radius,
+                center = centre,
+            )
+        }
+        for (i in 0 until 49) {
+            val dotSize = p.cells[i * 4 + 3]
+            if (dotSize <= 0f) continue
+            val light = p.cells[i * 4].coerceIn(0f, 1f)
+            val accent = p.cells[i * 4 + 2].coerceIn(0f, 1f)
+            val base = channel(p.neutral, p.neutralCore, light)
+            val tinted = channel(p.accent, p.accentCore, light)
+            drawCircle(
+                color = Color(
+                    red = (base[0] + (tinted[0] - base[0]) * accent).coerceIn(0f, 1f),
+                    green = (base[1] + (tinted[1] - base[1]) * accent).coerceIn(0f, 1f),
+                    blue = (base[2] + (tinted[2] - base[2]) * accent).coerceIn(0f, 1f),
+                    alpha = (0.15f + 0.85f * light).coerceIn(0f, 1f),
+                ),
+                radius = (0.25f + 0.17f * light) * pitch * dotSize,
+                center = Offset(origin + (i % 7 + 0.5f) * pitch, origin + (i / 7 + 0.5f) * pitch),
+            )
+        }
+    }
+
+    private fun channel(base: FloatArray, core: FloatArray, t: Float): FloatArray {
+        val out = FloatArray(3)
+        for (i in 0 until 3) out[i] = base[i] + (core[i] - base[i]) * t
+        return out
     }
 }
 

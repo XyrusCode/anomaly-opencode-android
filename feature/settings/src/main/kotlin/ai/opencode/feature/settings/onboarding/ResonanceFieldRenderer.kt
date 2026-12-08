@@ -5,6 +5,8 @@ import ai.opencode.core.tuning.TunableSpring
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RuntimeShader
+import android.os.Build
+import androidx.annotation.RequiresApi
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -366,6 +368,7 @@ internal class ResonanceFieldRenderer {
      * the needles, mark and ground show one frame together, a frame behind the springs. Under
      * Reduce Motion, on the first frame and on a resize it's lit here instead.
      */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     fun draw(
         canvas: Canvas,
         ground: RuntimeShader,
@@ -414,6 +417,7 @@ internal class ResonanceFieldRenderer {
         worker = null
     }
 
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun drawFrame(canvas: Canvas, frame: ResonanceFieldFrame, ground: RuntimeShader, mark: RuntimeShader, width: Float, height: Float) {
         val c = frame.cells
         val k = frame.density

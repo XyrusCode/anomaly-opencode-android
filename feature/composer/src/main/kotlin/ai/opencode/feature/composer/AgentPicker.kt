@@ -16,8 +16,11 @@ import ai.opencode.feature.composer.plusmenu.findActivity
 import ai.opencode.server.model.AgentDisplayName
 import ai.opencode.server.model.OpenCodeAutocompleteAgent
 import android.os.SystemClock
+import android.os.Build
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.OnBackPressedDispatcherOwner
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -228,6 +231,15 @@ private fun AgentMenuBackHandler(enabled: Boolean, onBack: () -> Unit) {
     val currentOnBack by rememberUpdatedState(onBack)
     DisposableEffect(activity, enabled) {
         if (!enabled) return@DisposableEffect onDispose { }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            val dispatcher = (activity as? OnBackPressedDispatcherOwner)?.onBackPressedDispatcher
+                ?: return@DisposableEffect onDispose { }
+            val callback = object : OnBackPressedCallback(true) {
+                override fun handleOnBackPressed() = currentOnBack()
+            }
+            dispatcher.addCallback(callback)
+            return@DisposableEffect onDispose { callback.remove() }
+        }
         val callback = OnBackInvokedCallback { currentOnBack() }
         activity.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, callback)
         onDispose { activity.onBackInvokedDispatcher.unregisterOnBackInvokedCallback(callback) }
