@@ -3,6 +3,7 @@ package ai.opencode.feature.session.agentactivity
 import android.graphics.Paint
 import android.graphics.RuntimeShader
 import android.graphics.Shader
+import android.os.Build
 
 /**
  * Single-pass analytical fragment shader for [AgentActivityOrb] (the activity glyph and the shell
@@ -129,6 +130,8 @@ half4 main(float2 position) {
      * once; a recorded draw keeps the native shader it was recorded with, since every uniform
      * change makes a new native instance.
      */
-    val orbShader: Shader by lazy { RuntimeShader(ACTIVITY_ORB_FIELD) }
+    val orbShader: Shader? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) RuntimeShader(ACTIVITY_ORB_FIELD) else null
+    }
     val orbPaint: Paint by lazy { Paint().apply { shader = orbShader } }
 }

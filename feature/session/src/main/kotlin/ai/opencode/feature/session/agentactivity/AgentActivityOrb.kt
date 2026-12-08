@@ -211,7 +211,7 @@ object AgentActivityOrb {
                 drawOrbFallback(packed)
                 return@translate
             }
-            val shader = AgentActivityShaders.orbShader as RuntimeShader
+            val shader = AgentActivityShaders.orbShader as? RuntimeShader ?: return@translate
             shader.setFloatUniform("header0", packed.header0)
             shader.setFloatUniform("header1", packed.header1)
             shader.setFloatUniform("glowRGB", packed.glowRGB)

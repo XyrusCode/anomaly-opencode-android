@@ -313,7 +313,7 @@ class WispOrbRenderer private constructor() {
         /** `WISP_TRACE`. */
         const val traceCount = 64
 
-        fun make(): WispOrbRenderer? = runCatching { WispOrbRenderer() }.getOrNull()
+        fun make(): WispOrbRenderer? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) runCatching { WispOrbRenderer() }.getOrNull() else null
     }
 }
 
